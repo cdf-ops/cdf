@@ -18,6 +18,8 @@ type MonitoringPageProps = {
 
 type MonitoringScope = "day" | "event";
 
+const EXPECTED_PRESENCE_TARGET = 50;
+
 const CHECKIN_ORIGIN_LABELS: Record<string, string> = {
   recepcao: "Recepção",
   manual: "Busca manual",
@@ -28,6 +30,34 @@ const CHECKIN_ORIGIN_LABELS: Record<string, string> = {
 
 function unique(values: string[]) {
   return [...new Set(values)];
+}
+
+function getExpectedPresenceVisual(rate: number, hasExpectedParticipants: boolean) {
+  if (!hasExpectedParticipants) {
+    return {
+      accent: "hsl(215 16% 42%)",
+      border: "hsl(215 18% 78%)",
+      surface: "hsl(210 20% 97%)",
+      status: "Sem público previsto",
+    };
+  }
+
+  const targetProgress = Math.min(Math.max(rate / EXPECTED_PRESENCE_TARGET, 0), 1);
+  const hue = targetProgress <= 0.5
+    ? targetProgress * 2 * 48
+    : 48 + (targetProgress - 0.5) * 2 * (142 - 48);
+  const roundedHue = Math.round(hue);
+
+  return {
+    accent: `hsl(${roundedHue} 72% 34%)`,
+    border: `hsl(${roundedHue} 58% 70%)`,
+    surface: `hsl(${roundedHue} 82% 96%)`,
+    status: rate >= EXPECTED_PRESENCE_TARGET
+      ? "Meta alcançada"
+      : rate >= EXPECTED_PRESENCE_TARGET * 0.7
+        ? "Próximo da meta"
+        : "Abaixo da meta",
+  };
 }
 
 function getInitials(name: string) {
@@ -81,6 +111,8 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
   const presenceRate = expectedParticipantIds.length
     ? Math.round((presentExpectedCount / expectedParticipantIds.length) * 10_000) / 100
     : 0;
+  const presenceGoalProgress = Math.min((presenceRate / EXPECTED_PRESENCE_TARGET) * 100, 100);
+  const presenceVisual = getExpectedPresenceVisual(presenceRate, expectedParticipantIds.length > 0);
   const expectedSlots = relevantDays.reduce((total, item) => total + item.expectedRegistrations.length, 0);
   const onsiteSlots = relevantDays.reduce((total, item) => total + item.onsiteRegistrations.length, 0);
   const totalParticipations = relevantRegistrations.length;
@@ -217,7 +249,6 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
           { label: "Previstos", value: expectedParticipantIds.length, detail: `${expectedSlots} participações previstas` },
           { label: "Inscrições no local", value: onsiteSlots, detail: "Recepção ou inscrição no próprio dia" },
           { label: "Ausentes previstos", value: absentExpectedParticipantIds.length, detail: "Previstos ainda sem entrada" },
-          { label: "Presença dos previstos", value: `${presenceRate}%`, detail: `${presentExpectedCount} de ${expectedParticipantIds.length}` },
         ].map((metric) => (
           <div key={metric.label} className="surface-card rounded-xl p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">{metric.label}</p>
@@ -225,6 +256,41 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
             <p className="mt-1 text-xs text-muted">{metric.detail}</p>
           </div>
         ))}
+        <div
+          className="rounded-xl border-2 p-4 shadow-sm"
+          style={{ backgroundColor: presenceVisual.surface, borderColor: presenceVisual.border }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: presenceVisual.accent }}>
+              Presença dos previstos
+            </p>
+            <span
+              className="rounded-full bg-white/75 px-2 py-1 text-[0.65rem] font-extrabold uppercase tracking-wide"
+              style={{ color: presenceVisual.accent }}
+            >
+              {presenceVisual.status}
+            </span>
+          </div>
+          <p className="mt-2 font-headline text-3xl font-extrabold" style={{ color: presenceVisual.accent }}>
+            {presenceRate}%
+          </p>
+          <p className="mt-1 text-xs font-semibold text-[var(--foreground)]">
+            {presentExpectedCount} de {expectedParticipantIds.length} · Meta fixa: {EXPECTED_PRESENCE_TARGET}%
+          </p>
+          <div
+            className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/80"
+            role="progressbar"
+            aria-label="Progresso da presença dos previstos em relação à meta"
+            aria-valuemin={0}
+            aria-valuemax={EXPECTED_PRESENCE_TARGET}
+            aria-valuenow={Math.min(presenceRate, EXPECTED_PRESENCE_TARGET)}
+          >
+            <div
+              className="h-full rounded-full transition-[width] duration-300"
+              style={{ backgroundColor: presenceVisual.accent, width: `${presenceGoalProgress}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       <details className="surface-card rounded-xl px-5 py-4">
