@@ -76,8 +76,17 @@ function buildMonitoringHref(eventId: string, values: { scope: MonitoringScope; 
   return `/events/${eventId}/lista-do-dia?${params.toString()}`;
 }
 
+function buildMonitoringExportHref(
+  eventId: string,
+  report: "lista-inscritos" | "mailing-consolidado",
+  dayId: string
+) {
+  const params = new URLSearchParams({ report, format: "xlsx", day: dayId });
+  return `/api/reports/events/${eventId}/export?${params.toString()}`;
+}
+
 export default async function MonitoringPage({ params, searchParams }: MonitoringPageProps) {
-  await requireSession(["super_adm", "organizador"]);
+  const session = await requireSession(["super_adm", "organizador"]);
   const { eventId } = await params;
   const { day, q = "", scope: rawScope } = await searchParams;
   const foundation = await getEventReportFoundation(eventId);
@@ -113,9 +122,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
     : 0;
   const presenceGoalProgress = Math.min((presenceRate / EXPECTED_PRESENCE_TARGET) * 100, 100);
   const presenceVisual = getExpectedPresenceVisual(presenceRate, expectedParticipantIds.length > 0);
-  const expectedSlots = relevantDays.reduce((total, item) => total + item.expectedRegistrations.length, 0);
   const onsiteSlots = relevantDays.reduce((total, item) => total + item.onsiteRegistrations.length, 0);
-  const totalParticipations = relevantRegistrations.length;
   const totalPresences = relevantCheckins.length;
   const dayById = new Map(eventDays.map((item) => [item.id, item]));
   const registrationByParticipantDay = new Map(
@@ -155,6 +162,35 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
   const updatedAt = new Date().toISOString();
   const dayHref = buildMonitoringHref(eventId, { scope: "day", dayId: selectedDayId, q });
   const eventHref = buildMonitoringHref(eventId, { scope: "event", dayId: selectedDayId, q });
+  const exportDayId = scope === "day" ? selectedDayId : "all";
+  const metrics = scope === "day"
+    ? [
+        {
+          label: "Total de inscritos",
+          value: registeredParticipantIds.length,
+          detail: "Pessoas únicas inscritas neste dia",
+          exportHref: buildMonitoringExportHref(eventId, "lista-inscritos", exportDayId),
+        },
+        { label: "Inscrições no local", value: onsiteSlots, detail: "Inscrições feitas no próprio dia" },
+        { label: "Presentes até o momento", value: presentParticipantIds.length, detail: "Pessoas únicas com check-in" },
+        { label: "Ausentes", value: absentExpectedParticipantIds.length, detail: "Pessoas previstas ainda sem entrada" },
+      ]
+    : [
+        {
+          label: "Total de inscritos",
+          value: registeredParticipantIds.length,
+          detail: "Pessoas únicas inscritas no evento",
+          exportHref: buildMonitoringExportHref(eventId, "lista-inscritos", exportDayId),
+        },
+        { label: "Inscrições no local", value: onsiteSlots, detail: "Soma das inscrições feitas nos dias" },
+        { label: "Presenças totais", value: totalPresences, detail: "Soma dos check-ins em todos os dias" },
+        {
+          label: "Presentes por CPF/documento",
+          value: presentParticipantIds.length,
+          detail: "Pessoas únicas presentes no evento",
+          exportHref: buildMonitoringExportHref(eventId, "mailing-consolidado", "all"),
+        },
+      ];
 
   return (
     <section className="space-y-6">
@@ -240,20 +276,20 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: "Total de inscritos", value: registeredParticipantIds.length, detail: "Pessoas únicas inscritas" },
-          { label: "Total de participações", value: totalParticipations, detail: "Soma das inscrições em cada dia" },
-          { label: "Presentes únicos", value: presentParticipantIds.length, detail: "Pessoas únicas com check-in" },
-          { label: "Presenças totais", value: totalPresences, detail: "Soma dos check-ins em cada dia" },
-          { label: "Previstos", value: expectedParticipantIds.length, detail: `${expectedSlots} participações previstas` },
-          { label: "Inscrições no local", value: onsiteSlots, detail: "Recepção ou inscrição no próprio dia" },
-          { label: "Ausentes previstos", value: absentExpectedParticipantIds.length, detail: "Previstos ainda sem entrada" },
-        ].map((metric) => (
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {metrics.map((metric) => (
           <div key={metric.label} className="surface-card rounded-xl p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">{metric.label}</p>
             <p className="mt-2 font-headline text-3xl font-extrabold text-[var(--foreground)]">{metric.value}</p>
             <p className="mt-1 text-xs text-muted">{metric.detail}</p>
+            {session.role === "super_adm" && metric.exportHref ? (
+              <a
+                href={metric.exportHref}
+                className="mt-4 inline-flex min-h-9 items-center rounded-lg border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)] transition-colors hover:bg-[var(--surface-container-low)]"
+              >
+                Exportar Excel
+              </a>
+            ) : null}
           </div>
         ))}
         <div
@@ -297,11 +333,11 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
         <summary className="cursor-pointer text-sm font-bold text-[var(--primary)]">Como os números são calculados</summary>
         <div className="mt-3 grid gap-2 text-sm text-muted md:grid-cols-2">
           <p><strong className="text-[var(--foreground)]">Total de inscritos:</strong> cada pessoa conta uma vez no período.</p>
-          <p><strong className="text-[var(--foreground)]">Total de participações:</strong> cada pessoa conta uma vez por dia em que está inscrita.</p>
-          <p><strong className="text-[var(--foreground)]">Presentes únicos:</strong> cada pessoa com check-in conta uma vez no período.</p>
+          <p><strong className="text-[var(--foreground)]">Inscrições no local:</strong> inscrições feitas pela recepção ou no próprio dia do evento.</p>
           <p><strong className="text-[var(--foreground)]">Presenças totais:</strong> soma dos check-ins oficiais realizados em cada dia.</p>
-          <p><strong className="text-[var(--foreground)]">Previstos:</strong> inscrições antecipadas, importadas ou legadas.</p>
-          <p><strong className="text-[var(--foreground)]">No local:</strong> inscrições feitas pela recepção ou no próprio dia do evento.</p>
+          <p><strong className="text-[var(--foreground)]">Presentes por CPF/documento:</strong> cada pessoa com check-in conta uma vez no evento.</p>
+          <p><strong className="text-[var(--foreground)]">Ausentes:</strong> pessoas previstas que ainda não possuem check-in no período.</p>
+          <p><strong className="text-[var(--foreground)]">Presença dos previstos:</strong> percentual das pessoas previstas que já realizaram check-in.</p>
         </div>
       </details>
 
