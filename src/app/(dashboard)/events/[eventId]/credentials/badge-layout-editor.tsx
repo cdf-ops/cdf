@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import {
   BADGE_FONT_FAMILIES,
@@ -23,6 +23,11 @@ type BadgeLayoutEditorProps = {
   eventId: string;
   initialLayout: BadgeLayout;
   backgroundUrl: string | null;
+  eventLogoUrl: string | null;
+  eventName: string;
+  eventLocation: string;
+  eventDates: string;
+  eventTime: string;
   participantLabel: string;
   sponsorLabel: string;
   action: (formData: FormData) => void | Promise<void>;
@@ -39,7 +44,7 @@ const FONT_CSS: Record<BadgeFontFamily, string> = {
   Roboto: '"Badge Roboto", sans-serif',
 };
 
-const preview: Record<BadgeElementId, string> = {
+const SAMPLE_PREVIEW: Record<BadgeElementId, string> = {
   category: "PARTICIPANTE",
   personName: "Daniel Jesus",
   sponsorCompany: "Samsung",
@@ -47,10 +52,10 @@ const preview: Record<BadgeElementId, string> = {
   checkinQr: "QR CHECK-IN",
   personNumber: "9668",
   eventLogo: "LOGO DO EVENTO",
-  eventName: "Circuito dos Instaladores",
-  eventLocation: "Hotel Tannenhof - Joinville/SC",
-  eventDates: "22 e 23 de outubro",
-  eventTime: "17h às 23h",
+  eventName: "Evento",
+  eventLocation: "Local não informado",
+  eventDates: "Datas não informadas",
+  eventTime: "Horário não informado",
   certificateQr: "QR CERTIFICADO",
   socialQr: "QR REDES",
   facebook: "Clube do Frio",
@@ -58,18 +63,61 @@ const preview: Record<BadgeElementId, string> = {
   youtube: "Clube do Frio",
 };
 
+function QrPreview({ label }: { label: string }) {
+  return (
+    <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-white p-1 text-[7px] font-black leading-none text-black">
+      <svg aria-hidden="true" viewBox="0 0 29 29" className="min-h-0 w-full flex-1">
+        <rect width="29" height="29" fill="white" />
+        <path fill="black" d="M1 1h8v8H1zm2 2v4h4V3zM20 1h8v8h-8zm2 2v4h4V3zM1 20h8v8H1zm2 2v4h4v-4zM11 2h2v2h-2zm3 0h2v3h-2zm3 1h2v2h-2zm-6 4h3v2h-3zm5-1h3v4h-2V8h-1zm-5 5h2v3h-2zm3 0h3v2h-3zm5 0h2v3h-2zm3 0h5v2h-2v2h-3zm-10 5h3v2h-3zm5-2h2v5h-2zm3 2h3v2h-3zm4 1h4v2h-4zm-10 4h2v2h-2zm3 0h4v3h-2v-1h-2zm5 0h2v2h-2zm3 0h4v2h-2v3h-2zm-13 5h3v2h-3zm5-1h2v3h-2zm4 0h3v2h-3z" />
+      </svg>
+      <span>{label}</span>
+    </span>
+  );
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
 export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
   const [layout, setLayout] = useState(props.initialLayout);
   const [selectedId, setSelectedId] = useState<BadgeElementId>("personName");
   const [snapGuides, setSnapGuides] = useState<SnapGuides>(null);
+  const [backgroundPreviewUrl, setBackgroundPreviewUrl] = useState(props.backgroundUrl);
+  const [removeBackground, setRemoveBackground] = useState(false);
   const selected = layout.elements.find((item) => item.id === selectedId) ?? layout.elements[0];
   const layoutJson = useMemo(() => JSON.stringify(layout), [layout]);
   const hiddenElements = layout.elements.filter((element) => !element.visible);
+  const previewValues = useMemo<Record<BadgeElementId, string>>(() => ({
+    ...SAMPLE_PREVIEW,
+    category: props.participantLabel,
+    eventName: props.eventName,
+    eventLocation: props.eventLocation,
+    eventDates: props.eventDates,
+    eventTime: props.eventTime,
+  }), [props.eventDates, props.eventLocation, props.eventName, props.eventTime, props.participantLabel]);
+
+  useEffect(() => () => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+  }, []);
+
+  function selectBackground(file: File | undefined) {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = file ? URL.createObjectURL(file) : null;
+    setBackgroundPreviewUrl(objectUrlRef.current ?? props.backgroundUrl);
+    setRemoveBackground(false);
+  }
+
+  function clearBackground() {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setBackgroundPreviewUrl(null);
+    setRemoveBackground(true);
+  }
 
   function updateElement(id: BadgeElementId, patch: Partial<BadgeLayoutElement>) {
     setLayout((current) => ({
@@ -176,12 +224,29 @@ export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
     <form action={props.action} className="space-y-5">
       <input type="hidden" name="event_id" value={props.eventId} />
       <input type="hidden" name="layout_json" value={layoutJson} />
+      <input type="hidden" name="remove_background" value={removeBackground ? "1" : "0"} />
       <div className="grid gap-4 md:grid-cols-3">
-        <label className="text-sm font-semibold text-[var(--foreground)]">
-          Arte-base A4 vertical
-          <input name="badge_background" type="file" accept="image/png,image/jpeg" className="mt-1.5 block w-full rounded-xl border bg-white px-3 py-3 text-sm" />
-          <span className="mt-1 block text-xs font-normal text-muted">PNG ou JPG, preferencialmente 2480 × 3508, até 10 MB.</span>
-        </label>
+        <div className="text-sm font-semibold text-[var(--foreground)]">
+          <label htmlFor="badge-background">Arte-base A4 vertical</label>
+          <input
+            ref={fileInputRef}
+            id="badge-background"
+            name="badge_background"
+            type="file"
+            accept="image/png,image/jpeg"
+            onChange={(event) => selectBackground(event.target.files?.[0])}
+            className="mt-1.5 block w-full rounded-xl border bg-white px-3 py-3 text-sm"
+          />
+          <span className="mt-1 block text-xs font-normal text-muted">PNG ou JPG em A4 vertical, recomendado 2480 × 3508 px (proporção 210:297), até 10 MB.</span>
+          <button
+            type="button"
+            onClick={clearBackground}
+            disabled={!backgroundPreviewUrl}
+            className="mt-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Remover arte-base
+          </button>
+        </div>
         <label className="text-sm font-semibold text-[var(--foreground)]">
           Rótulo do participante
           <input name="participant_label" required maxLength={40} defaultValue={props.participantLabel} className="mt-1.5 w-full rounded-xl border bg-white px-4 py-3 font-normal" />
@@ -195,9 +260,9 @@ export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
         <div className="surface-card p-3">
           <div ref={canvasRef} className="relative mx-auto aspect-[210/297] w-full max-w-[760px] overflow-hidden border bg-white [container-type:inline-size]">
-            {props.backgroundUrl ? (
+            {backgroundPreviewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={props.backgroundUrl} alt="Arte-base da credencial" className="pointer-events-none absolute inset-0 h-full w-full object-cover" draggable={false} />
+              <img src={backgroundPreviewUrl} alt="Arte-base da credencial" className="pointer-events-none absolute inset-0 h-full w-full" draggable={false} />
             ) : <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#fff,#eceff1)]" />}
             <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 border-l border-dashed border-red-500/60" />
             <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 border-t border-dashed border-red-500/60" />
@@ -225,7 +290,16 @@ export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
                   fontSize: `clamp(7px, ${((element.fontSize ?? 14) / BADGE_PAGE_WIDTH) * 100}cqw, 72px)`,
                 }}
               >
-                <span className="block max-h-full max-w-full overflow-hidden">{preview[element.id]}</span>
+                {element.id === "eventLogo" ? (
+                  props.eventLogoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={props.eventLogoUrl} alt="Logo do evento" className="pointer-events-none h-full w-full object-contain" draggable={false} />
+                  ) : <span className="block max-h-full max-w-full overflow-hidden text-[8px]">Evento sem logo</span>
+                ) : element.kind === "qr" ? (
+                  <QrPreview label={previewValues[element.id]} />
+                ) : (
+                  <span className="block max-h-full max-w-full overflow-hidden">{previewValues[element.id]}</span>
+                )}
                 {selected.id === element.id ? (
                   <span
                     aria-label={`Redimensionar ${element.label}`}
@@ -244,7 +318,7 @@ export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
               </div>
             ) : null}
           </div>
-          <p className="mt-2 text-center text-xs text-muted">Arraste para mover. Use a alça azul para redimensionar. As guias azuis indicam o encaixe magnético no centro.</p>
+          <p className="mt-2 text-center text-xs text-muted">A prévia usa o nome, as datas, o local e o logotipo deste evento. Arraste para mover e use a alça azul para redimensionar.</p>
         </div>
 
         <aside className="surface-card h-fit max-h-[calc(100vh-7rem)] overflow-y-auto rounded-xl p-4 xl:sticky xl:top-24">
@@ -306,6 +380,13 @@ export function BadgeLayoutEditor(props: BadgeLayoutEditorProps) {
           <button type="button" onClick={restoreElement} className="mt-4 w-full rounded-lg border bg-white px-3 py-2 text-xs font-bold text-[var(--foreground)]">Restaurar componente</button>
           <div className="mt-4 rounded-lg bg-[var(--surface-container-low)] px-3 py-2 text-xs text-muted">Quadrante fixo: {selected.quadrant}. Limite: {Math.round(BADGE_PANEL_WIDTH)} × {Math.round(BADGE_PANEL_HEIGHT)}.</div>
           <SubmitButton pendingLabel="Salvando..." className="gradient-primary mt-5 w-full rounded-xl px-4 py-3 text-sm font-bold text-white">Salvar modelo compartilhado</SubmitButton>
+          <a
+            href={`/api/events/${props.eventId}/credentials/preview`}
+            className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-[var(--primary)] bg-white px-4 py-3 text-center text-sm font-bold text-[var(--primary)]"
+          >
+            Baixar prévia salva em PDF
+          </a>
+          <p className="mt-2 text-center text-[11px] text-muted">Salve o modelo antes de baixar para que o PDF inclua as alterações atuais.</p>
         </aside>
       </div>
     </form>

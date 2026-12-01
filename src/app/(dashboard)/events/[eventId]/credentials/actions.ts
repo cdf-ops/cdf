@@ -7,7 +7,7 @@ import { ensureParticipantBadge, getApplicationBaseUrl, getCredentialDownloadPat
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dispatchConfiguredWebhook } from "@/lib/webhooks/dispatch";
 import { parseBadgeLayout } from "@/lib/badges/layout";
-import { uploadEventImage } from "@/lib/certificates/assets";
+import { EVENT_ASSETS_BUCKET, uploadEventImage } from "@/lib/certificates/assets";
 import type { Json } from "@/lib/supabase/database.types";
 
 const generateBadgeSchema = z.object({
@@ -56,9 +56,10 @@ export async function saveBadgeLayoutAction(formData: FormData) {
     .maybeSingle();
   const fileValue = formData.get("badge_background");
   const backgroundFile = fileValue instanceof File && fileValue.size > 0 ? fileValue : null;
+  const removeBackground = formData.get("remove_background") === "1";
   const backgroundPath = backgroundFile
     ? await uploadEventImage(admin, parsed.data.eventId, backgroundFile, "badge-background")
-    : current?.background_path ?? null;
+    : removeBackground ? null : current?.background_path ?? null;
 
   const { error } = await admin.from("event_badge_settings").upsert({
     event_id: parsed.data.eventId,
@@ -70,10 +71,18 @@ export async function saveBadgeLayoutAction(formData: FormData) {
   });
   if (error) throw new Error("Não foi possível salvar o modelo compartilhado da credencial.");
 
+  if (current?.background_path && current.background_path !== backgroundPath) {
+    await admin.storage.from(EVENT_ASSETS_BUCKET).remove([current.background_path]);
+  }
+
   await admin.from("audit_logs").insert({
     actor_user_id: session.userId,
     action: "BADGE_LAYOUT_UPDATED",
-    context: { event_id: parsed.data.eventId, has_background: Boolean(backgroundPath) },
+    context: {
+      event_id: parsed.data.eventId,
+      has_background: Boolean(backgroundPath),
+      background_removed: removeBackground && !backgroundFile,
+    },
   });
   revalidatePath(`/events/${parsed.data.eventId}/credentials`);
 }

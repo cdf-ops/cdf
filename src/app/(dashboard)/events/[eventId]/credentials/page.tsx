@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 import { parseBadgeLayout } from "@/lib/badges/layout";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAssetSignedUrl } from "@/lib/certificates/assets";
+import { formatDateOnly } from "@/lib/date-time";
 import { BadgeLayoutEditor } from "@/app/(dashboard)/events/[eventId]/credentials/badge-layout-editor";
 import { saveBadgeLayoutAction } from "@/app/(dashboard)/events/[eventId]/credentials/actions";
 
@@ -15,12 +16,17 @@ export default async function CredentialsPage({ params }: CredentialsPageProps) 
   const { eventId } = await params;
   const admin = createAdminClient();
 
-  const [{ data: event }, { data: storedSettings }] = await Promise.all([
-    admin.from("events").select("id, name, location").eq("id", eventId).maybeSingle(),
+  const [{ data: event }, { data: eventDays }, { data: storedSettings }] = await Promise.all([
+    admin.from("events").select("id, name, location, event_logo_path").eq("id", eventId).maybeSingle(),
+    admin.from("event_days").select("date").eq("event_id", eventId).order("date", { ascending: true }),
     admin.from("event_badge_settings").select("*").eq("event_id", eventId).maybeSingle(),
   ]);
   if (!event) return null;
-  const backgroundUrl = await createAssetSignedUrl(admin, storedSettings?.background_path);
+  const [backgroundUrl, eventLogoUrl] = await Promise.all([
+    createAssetSignedUrl(admin, storedSettings?.background_path),
+    createAssetSignedUrl(admin, event.event_logo_path),
+  ]);
+  const eventDates = (eventDays ?? []).map((day) => formatDateOnly(day.date, { day: "2-digit", month: "long" })).join(" e ");
 
   return (
     <section className="space-y-6">
@@ -40,6 +46,11 @@ export default async function CredentialsPage({ params }: CredentialsPageProps) 
             eventId={eventId}
             initialLayout={parseBadgeLayout(storedSettings?.layout)}
             backgroundUrl={backgroundUrl}
+            eventLogoUrl={eventLogoUrl}
+            eventName={event.name}
+            eventLocation={event.location}
+            eventDates={eventDates || "Datas não informadas"}
+            eventTime={storedSettings?.schedule_text || "Horário não informado"}
             participantLabel={storedSettings?.participant_label ?? "PARTICIPANTE"}
             sponsorLabel={storedSettings?.sponsor_label ?? "PATROCINADOR"}
             action={saveBadgeLayoutAction}
