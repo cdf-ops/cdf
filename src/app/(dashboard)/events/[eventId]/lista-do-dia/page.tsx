@@ -32,13 +32,13 @@ function unique(values: string[]) {
   return [...new Set(values)];
 }
 
-function getExpectedPresenceVisual(rate: number, hasExpectedParticipants: boolean) {
-  if (!hasExpectedParticipants) {
+function getPresenceRateVisual(rate: number, hasRegisteredParticipants: boolean) {
+  if (!hasRegisteredParticipants) {
     return {
       accent: "hsl(215 16% 42%)",
       border: "hsl(215 18% 78%)",
       surface: "hsl(210 20% 97%)",
-      status: "Sem público previsto",
+      status: "Sem público inscrito",
     };
   }
 
@@ -116,12 +116,12 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
   const presentParticipantIds = unique(relevantCheckins.map((item) => item.participantId));
   const presentSet = new Set(presentParticipantIds);
   const absentExpectedParticipantIds = expectedParticipantIds.filter((participantId) => !presentSet.has(participantId));
-  const presentExpectedCount = expectedParticipantIds.filter((participantId) => presentSet.has(participantId)).length;
-  const presenceRate = expectedParticipantIds.length
-    ? Math.round((presentExpectedCount / expectedParticipantIds.length) * 10_000) / 100
+  const presentRegisteredCount = registeredParticipantIds.filter((participantId) => presentSet.has(participantId)).length;
+  const presenceRate = registeredParticipantIds.length
+    ? Math.round((presentRegisteredCount / registeredParticipantIds.length) * 10_000) / 100
     : 0;
   const presenceGoalProgress = Math.min((presenceRate / EXPECTED_PRESENCE_TARGET) * 100, 100);
-  const presenceVisual = getExpectedPresenceVisual(presenceRate, expectedParticipantIds.length > 0);
+  const presenceVisual = getPresenceRateVisual(presenceRate, registeredParticipantIds.length > 0);
   const onsiteSlots = relevantDays.reduce((total, item) => total + item.onsiteRegistrations.length, 0);
   const totalPresences = relevantCheckins.length;
   const dayById = new Map(eventDays.map((item) => [item.id, item]));
@@ -298,7 +298,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
         >
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs font-bold uppercase tracking-wide" style={{ color: presenceVisual.accent }}>
-              Presença dos previstos
+              Taxa de presença
             </p>
             <span
               className="rounded-full bg-white/75 px-2 py-1 text-[0.65rem] font-extrabold uppercase tracking-wide"
@@ -311,12 +311,12 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
             {presenceRate}%
           </p>
           <p className="mt-1 text-xs font-semibold text-[var(--foreground)]">
-            {presentExpectedCount} de {expectedParticipantIds.length} · Meta fixa: {EXPECTED_PRESENCE_TARGET}%
+            {presentRegisteredCount} de {registeredParticipantIds.length} inscritos · Meta fixa: {EXPECTED_PRESENCE_TARGET}%
           </p>
           <div
             className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/80"
             role="progressbar"
-            aria-label="Progresso da presença dos previstos em relação à meta"
+            aria-label="Progresso da taxa de presença em relação à meta"
             aria-valuemin={0}
             aria-valuemax={EXPECTED_PRESENCE_TARGET}
             aria-valuenow={Math.min(presenceRate, EXPECTED_PRESENCE_TARGET)}
@@ -337,7 +337,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
           <p><strong className="text-[var(--foreground)]">Presenças totais:</strong> soma dos check-ins oficiais realizados em cada dia.</p>
           <p><strong className="text-[var(--foreground)]">Presentes por CPF/documento:</strong> cada pessoa com check-in conta uma vez no evento.</p>
           <p><strong className="text-[var(--foreground)]">Ausentes:</strong> pessoas previstas que ainda não possuem check-in no período.</p>
-          <p><strong className="text-[var(--foreground)]">Presença dos previstos:</strong> percentual das pessoas previstas que já realizaram check-in.</p>
+          <p><strong className="text-[var(--foreground)]">Taxa de presença:</strong> percentual dos inscritos únicos que já realizaram check-in.</p>
         </div>
       </details>
 
