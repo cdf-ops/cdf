@@ -9,7 +9,7 @@ import {
   formatSaoPauloTime,
   getClosestEventDayId,
 } from "@/lib/date-time";
-import { getEventReportFoundation } from "@/lib/reports/event-report-foundation";
+import { getEventReportFoundation, getRegistrationKind } from "@/lib/reports/event-report-foundation";
 
 type MonitoringPageProps = {
   params: Promise<{ eventId: string }>;
@@ -83,6 +83,8 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
     : 0;
   const expectedSlots = relevantDays.reduce((total, item) => total + item.expectedRegistrations.length, 0);
   const onsiteSlots = relevantDays.reduce((total, item) => total + item.onsiteRegistrations.length, 0);
+  const totalParticipations = relevantRegistrations.length;
+  const totalPresences = relevantCheckins.length;
   const dayById = new Map(eventDays.map((item) => [item.id, item]));
   const registrationByParticipantDay = new Map(
     foundation.registrations.map((registration) => [
@@ -96,7 +98,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
       const participant = foundation.participantsById.get(checkin.participantId);
       const eventDay = dayById.get(checkin.eventDayId);
       const registration = registrationByParticipantDay.get(`${checkin.participantId}:${checkin.eventDayId}`);
-      const registrationType = registration && eventDay && registration.createdAt >= eventDay.cutoff
+      const registrationType = registration && eventDay && getRegistrationKind(registration, eventDay.cutoff) === "onsite"
         ? "Inscrição no local"
         : registration
           ? "Inscrição prevista"
@@ -206,12 +208,14 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Inscritos únicos", value: registeredParticipantIds.length, detail: `${relevantRegistrations.length} participações` },
+          { label: "Total de inscritos", value: registeredParticipantIds.length, detail: "Pessoas únicas inscritas" },
+          { label: "Total de participações", value: totalParticipations, detail: "Soma das inscrições em cada dia" },
+          { label: "Presentes únicos", value: presentParticipantIds.length, detail: "Pessoas únicas com check-in" },
+          { label: "Presenças totais", value: totalPresences, detail: "Soma dos check-ins em cada dia" },
           { label: "Previstos", value: expectedParticipantIds.length, detail: `${expectedSlots} participações previstas` },
-          { label: "Inscrições no local", value: onsiteSlots, detail: "A partir de 00h do dia" },
-          { label: "Presentes únicos", value: presentParticipantIds.length, detail: `${relevantCheckins.length} presenças acumuladas` },
+          { label: "Inscrições no local", value: onsiteSlots, detail: "Recepção ou inscrição no próprio dia" },
           { label: "Ausentes previstos", value: absentExpectedParticipantIds.length, detail: "Previstos ainda sem entrada" },
           { label: "Presença dos previstos", value: `${presenceRate}%`, detail: `${presentExpectedCount} de ${expectedParticipantIds.length}` },
         ].map((metric) => (
@@ -222,6 +226,18 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
           </div>
         ))}
       </div>
+
+      <details className="surface-card rounded-xl px-5 py-4">
+        <summary className="cursor-pointer text-sm font-bold text-[var(--primary)]">Como os números são calculados</summary>
+        <div className="mt-3 grid gap-2 text-sm text-muted md:grid-cols-2">
+          <p><strong className="text-[var(--foreground)]">Total de inscritos:</strong> cada pessoa conta uma vez no período.</p>
+          <p><strong className="text-[var(--foreground)]">Total de participações:</strong> cada pessoa conta uma vez por dia em que está inscrita.</p>
+          <p><strong className="text-[var(--foreground)]">Presentes únicos:</strong> cada pessoa com check-in conta uma vez no período.</p>
+          <p><strong className="text-[var(--foreground)]">Presenças totais:</strong> soma dos check-ins oficiais realizados em cada dia.</p>
+          <p><strong className="text-[var(--foreground)]">Previstos:</strong> inscrições antecipadas, importadas ou legadas.</p>
+          <p><strong className="text-[var(--foreground)]">No local:</strong> inscrições feitas pela recepção ou no próprio dia do evento.</p>
+        </div>
+      </details>
 
       <div className="surface-card overflow-hidden rounded-2xl">
         <div className="p-5 sm:p-6">
@@ -263,7 +279,8 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
               <thead className="bg-[var(--surface-container-high)] text-xs uppercase tracking-wide text-[var(--outline)]">
                 <tr>
                   <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3">Inscritos únicos</th>
+                  <th className="px-4 py-3">Total de inscritos</th>
+                  <th className="px-4 py-3">Participações</th>
                   <th className="px-4 py-3">Previstos</th>
                   <th className="px-4 py-3">No local</th>
                   <th className="px-4 py-3">Presentes</th>
@@ -282,6 +299,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
                     <tr key={item.id}>
                       <td className="px-4 py-3 font-semibold">{formatDateOnly(item.date)}</td>
                       <td className="px-4 py-3">{item.uniqueRegisteredParticipantIds.length}</td>
+                      <td className="px-4 py-3">{item.registrations.length}</td>
                       <td className="px-4 py-3">{item.uniqueExpectedParticipantIds.length}</td>
                       <td className="px-4 py-3">{item.onsiteRegistrations.length}</td>
                       <td className="px-4 py-3">{item.uniquePresentParticipantIds.length}</td>

@@ -1,6 +1,7 @@
 import { formatDateOnly, formatSaoPauloDateTime } from "@/lib/date-time";
 import {
   getEventReportFoundation,
+  getRegistrationKind,
   type EventReportFoundation,
   type ReportParticipant,
   type ReportRegistration,
@@ -79,7 +80,7 @@ function matchesParticipant(participant: ReportParticipant, searchText: string) 
 
 function registrationKind(registration: ReportRegistration, foundation: EventReportFoundation) {
   const day = foundation.days.find((item) => item.id === registration.eventDayId);
-  return day && registration.createdAt >= day.cutoff ? "onsite" : "expected";
+  return day ? getRegistrationKind(registration, day.cutoff) : "expected";
 }
 
 function slug(value: string) {
@@ -117,8 +118,8 @@ function registrationsSummary(foundation: EventReportFoundation, filters: Export
     ...baseExport(foundation, filters.tab),
     columns: [
       { key: "date", label: "Data", width: 14 },
-      { key: "unique", label: "Inscritos únicos", width: 18 },
-      { key: "registrations", label: "Participações", width: 16 },
+      { key: "unique", label: "Total de inscritos", width: 20 },
+      { key: "registrations", label: "Total de participações", width: 22 },
       { key: "expected", label: "Previstas", width: 14 },
       { key: "onsite", label: "No local", width: 14 },
       { key: "cancelled", label: "Canceladas", width: 14 },

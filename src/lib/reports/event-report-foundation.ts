@@ -34,6 +34,17 @@ export type ReportCheckin = {
   origin: string;
 };
 
+export type RegistrationKind = "expected" | "onsite";
+
+export function getRegistrationKind(
+  registration: Pick<ReportRegistration, "source" | "createdAt">,
+  dayCutoff: string
+): RegistrationKind {
+  if (registration.source === "reception") return "onsite";
+  if (registration.source === "import" || registration.source === "legacy") return "expected";
+  return registration.createdAt >= dayCutoff ? "onsite" : "expected";
+}
+
 export type EventDayReportFoundation = {
   id: string;
   date: string;
@@ -178,8 +189,12 @@ export async function getEventReportFoundation(eventId: string): Promise<EventRe
   const days: EventDayReportFoundation[] = (eventDays ?? []).map((day) => {
     const cutoff = getSaoPauloDayStartIso(day.date);
     const dayRegistrations = registrations.filter((registration) => registration.eventDayId === day.id);
-    const expectedRegistrations = dayRegistrations.filter((registration) => registration.createdAt < cutoff);
-    const onsiteRegistrations = dayRegistrations.filter((registration) => registration.createdAt >= cutoff);
+    const expectedRegistrations = dayRegistrations.filter(
+      (registration) => getRegistrationKind(registration, cutoff) === "expected"
+    );
+    const onsiteRegistrations = dayRegistrations.filter(
+      (registration) => getRegistrationKind(registration, cutoff) === "onsite"
+    );
     const dayCheckins = officialCheckins.filter((checkin) => checkin.eventDayId === day.id);
     const uniqueExpectedParticipantIds = unique(expectedRegistrations.map((registration) => registration.participantId));
     const uniquePresentParticipantIds = unique(dayCheckins.map((checkin) => checkin.participantId));

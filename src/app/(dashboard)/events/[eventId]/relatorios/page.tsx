@@ -13,6 +13,7 @@ import { requireSession } from "@/lib/auth/session";
 import { formatDateOnly, formatSaoPauloDateTime } from "@/lib/date-time";
 import {
   getEventReportFoundation,
+  getRegistrationKind,
   type ReportParticipant,
   type ReportRegistration,
 } from "@/lib/reports/event-report-foundation";
@@ -128,7 +129,7 @@ function registrationMatchesKind(
   if (kind === "all") return true;
   const cutoff = dayCutoffById.get(registration.eventDayId);
   if (!cutoff) return false;
-  return kind === "onsite" ? registration.createdAt >= cutoff : registration.createdAt < cutoff;
+  return getRegistrationKind(registration, cutoff) === kind;
 }
 
 function buildExportHref(
@@ -363,10 +364,10 @@ export async function EventReportsView({
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {[
-              { label: "Inscritos únicos", value: unique(selectedActiveRegistrations.map((item) => item.participantId)).length, detail: "Participantes ativos" },
-              { label: "Participações", value: selectedActiveRegistrations.length, detail: "Soma dos dias selecionados" },
-              { label: "Previstas", value: expectedRegistrations.length, detail: "Antes de 00h do dia" },
-              { label: "No local", value: onsiteRegistrations.length, detail: "A partir de 00h do dia" },
+              { label: "Total de inscritos", value: unique(selectedActiveRegistrations.map((item) => item.participantId)).length, detail: "Pessoas únicas inscritas" },
+              { label: "Total de participações", value: selectedActiveRegistrations.length, detail: "Soma das inscrições em cada dia" },
+              { label: "Previstas", value: expectedRegistrations.length, detail: "Antecipadas, importadas ou legadas" },
+              { label: "No local", value: onsiteRegistrations.length, detail: "Recepção ou inscrição no próprio dia" },
               { label: "Canceladas", value: selectedCancelledRegistrations.length, detail: "Fora dos totais principais" },
             ].map((metric) => (
               <div key={metric.label} className="surface-card rounded-xl p-4">
@@ -387,8 +388,8 @@ export async function EventReportsView({
                 <thead className="bg-[var(--surface-container-high)] text-xs uppercase tracking-wide text-[var(--outline)]">
                   <tr>
                     <th className="px-4 py-3">Data</th>
-                    <th className="px-4 py-3">Inscritos únicos</th>
-                    <th className="px-4 py-3">Participações</th>
+                    <th className="px-4 py-3">Total de inscritos</th>
+                    <th className="px-4 py-3">Total de participações</th>
                     <th className="px-4 py-3">Previstas</th>
                     <th className="px-4 py-3">No local</th>
                     <th className="px-4 py-3">Canceladas</th>

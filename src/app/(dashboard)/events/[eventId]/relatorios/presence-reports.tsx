@@ -244,8 +244,8 @@ export function PresenceReports(props: PresenceReportsProps) {
 
   if (activeTab === "presenca-dia") {
     const visibleDays = foundation.days.filter((day) => selectedDayIds.has(day.id));
-    const totalRegistered = visibleDays.reduce((total, day) => total + day.uniqueRegisteredParticipantIds.length, 0);
-    const totalPresent = visibleDays.reduce((total, day) => total + day.uniquePresentParticipantIds.length, 0);
+    const totalRegistered = visibleDays.reduce((total, day) => total + day.registrations.length, 0);
+    const totalPresent = visibleDays.reduce((total, day) => total + day.officialCheckins.length, 0);
     const totalAbsent = visibleDays.reduce((total, day) => {
       const presentSet = new Set(day.uniquePresentParticipantIds);
       return total + day.uniqueRegisteredParticipantIds.filter((id) => !presentSet.has(id)).length;
@@ -255,8 +255,8 @@ export function PresenceReports(props: PresenceReportsProps) {
         <PresenceFilters {...props} />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "Participações inscritas", value: totalRegistered, detail: "Soma dos dias selecionados" },
-            { label: "Presenças oficiais", value: totalPresent, detail: "Participantes únicos por dia" },
+            { label: "Total de participações", value: totalRegistered, detail: "Soma das inscrições em cada dia" },
+            { label: "Presenças totais", value: totalPresent, detail: "Soma dos check-ins em cada dia" },
             { label: "Ausências", value: totalAbsent, detail: "Inscritos sem check-in no dia" },
             { label: "Taxa de presença", value: `${totalRegistered ? Math.round((totalPresent / totalRegistered) * 10_000) / 100 : 0}%`, detail: "Presenças sobre inscrições" },
           ].map((metric) => <div key={metric.label} className="surface-card rounded-xl p-4"><p className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">{metric.label}</p><p className="mt-2 font-headline text-3xl font-extrabold">{metric.value}</p><p className="mt-1 text-xs text-muted">{metric.detail}</p></div>)}
