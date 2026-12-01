@@ -206,7 +206,7 @@ export default async function ReceptionCheckinPage({ params, searchParams }: Rec
             autoFocus
             defaultValue={queryText}
             placeholder="Número do participante, nome, documento, telefone ou e-mail"
-            className="input-surface h-14 rounded-2xl px-4 text-base font-medium outline-none focus:ring-4 focus:ring-[var(--primary)]/10 md:col-span-3 md:h-16 md:px-5 md:text-lg"
+            className="input-surface search-surface h-14 rounded-2xl pr-4 text-base font-medium outline-none md:col-span-3 md:h-16 md:pr-5 md:text-lg"
           />
           <SubmitButton
             pendingLabel="Buscando..."

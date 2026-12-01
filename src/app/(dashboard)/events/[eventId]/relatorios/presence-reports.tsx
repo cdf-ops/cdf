@@ -202,7 +202,7 @@ function PresenceFilters({
         <input type="hidden" name="tab" value={activeTab} />
         <div>
           <label htmlFor="presence-search" className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">Busca</label>
-          <input id="presence-search" name="q" defaultValue={searchText} placeholder="Nome, número, documento ou contato" className="input-surface mt-1 min-h-11 w-full rounded-xl px-4 text-sm outline-none" />
+          <input id="presence-search" name="q" defaultValue={searchText} placeholder="Nome, número, documento ou contato" className="input-surface search-surface mt-1 min-h-11 w-full rounded-xl pr-4 text-sm outline-none" />
         </div>
         <div>
           <label htmlFor="presence-day" className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">Dia</label>

@@ -118,7 +118,7 @@ export default async function EventsPage({ searchParams }: EventsPageProps) {
             name="q"
             defaultValue={queryText}
             placeholder="Buscar por nome ou local do evento..."
-            className="input-surface flex-1 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/10"
+            className="input-surface search-surface flex-1 rounded-xl py-3 pr-4 text-sm outline-none"
           />
           <div className="flex flex-wrap gap-2">
             {statusOptions.map((item) => (

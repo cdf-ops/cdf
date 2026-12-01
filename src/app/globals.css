@@ -94,3 +94,32 @@ button:not(:disabled):active {
 .input-surface:focus {
   border-color: color-mix(in srgb, var(--primary) 35%, transparent);
 }
+
+.search-surface {
+  border: 2px solid color-mix(in srgb, var(--foreground) 72%, var(--outline));
+  background-color: var(--surface-container-lowest);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23515b69' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  background-position: 1rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem 1.25rem;
+  padding-left: 3rem !important;
+  box-shadow: 0 2px 8px -4px rgba(25, 28, 30, 0.28);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.search-surface::placeholder {
+  color: color-mix(in srgb, var(--foreground) 68%, var(--outline));
+  opacity: 1;
+}
+
+.search-surface:hover {
+  border-color: var(--foreground);
+}
+
+.search-surface:focus,
+.search-surface:focus-visible {
+  border-color: var(--primary);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
+  outline: none;
+}

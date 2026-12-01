@@ -233,7 +233,7 @@ export default async function ExhibitorCheckinPage({ params, searchParams }: Exh
             defaultValue={queryText}
             inputMode="numeric"
             placeholder="Número único do participante"
-            className="md:col-span-3 rounded-xl border border-[var(--outline-variant)]/55 bg-white px-4 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+            className="search-surface rounded-xl py-2.5 pr-4 text-sm outline-none md:col-span-3"
           />
           <SubmitButton
             pendingLabel="Buscando..."

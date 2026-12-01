@@ -121,7 +121,7 @@ export default async function ReceptionTerminalPage({ params, searchParams }: Re
                 defaultValue={queryText}
                 autoComplete="off"
                 placeholder="Digite para buscar..."
-                className="h-16 min-w-0 rounded-2xl border-2 border-[var(--outline-variant)] bg-white px-5 text-lg font-semibold text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--outline)] focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/10 sm:h-20 sm:px-7 sm:text-2xl"
+                className="search-surface h-16 min-w-0 rounded-2xl pr-5 text-lg font-semibold text-[var(--foreground)] outline-none sm:h-20 sm:pr-7 sm:text-2xl"
               />
               <SubmitButton pendingLabel="Buscando..." className="gradient-primary h-16 rounded-2xl px-8 text-base font-bold text-white sm:h-20 sm:text-lg">
                 Buscar

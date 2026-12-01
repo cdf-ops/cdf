@@ -82,7 +82,7 @@ export default async function SponsorCapturedParticipantsPage({
             <div className="flex items-end justify-between gap-6">
               <form method="get" className="flex max-w-2xl flex-1 gap-2">
                 <label className="sr-only" htmlFor="busca-participante">Buscar participante</label>
-                <input id="busca-participante" name="busca" defaultValue={query} placeholder="Buscar por nome ou dado compartilhado..." className="min-h-12 min-w-0 flex-1 rounded-xl border bg-white px-4" />
+                <input id="busca-participante" name="busca" defaultValue={query} placeholder="Buscar por nome ou dado compartilhado..." className="search-surface min-h-12 min-w-0 flex-1 rounded-xl pr-4" />
                 <button className="min-h-12 rounded-xl bg-[var(--primary)] px-6 font-bold text-white">Buscar</button>
               </form>
               <div className="text-right"><p className="text-sm text-muted">Participantes</p><p className="font-headline text-3xl font-extrabold">{count ?? 0}</p></div>

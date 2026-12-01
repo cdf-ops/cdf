@@ -58,7 +58,7 @@ export default async function SponsorsPage({ searchParams }: SponsorsPageProps) 
             <p className="mt-1 text-sm text-muted">Ativos aparecem por padrão; nenhum cadastro é excluído.</p>
           </div>
           <Form action="/patrocinadores" scroll={false} className="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_150px_auto]">
-            <input name="q" defaultValue={params.q ?? ""} placeholder="Buscar nome ou usuário" className="rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)]" />
+            <input name="q" defaultValue={params.q ?? ""} placeholder="Buscar nome ou usuário" className="search-surface rounded-xl py-2.5 pr-3 text-sm outline-none" />
             <select name="status" defaultValue={status} className="rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)]">
               <option value="active">Ativos</option>
               <option value="inactive">Inativos</option>

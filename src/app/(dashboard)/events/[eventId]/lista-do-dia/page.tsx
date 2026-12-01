@@ -261,7 +261,7 @@ export default async function MonitoringPage({ params, searchParams }: Monitorin
                 name="q"
                 defaultValue={q}
                 placeholder="Nome, número ou documento"
-                className="input-surface min-h-11 w-full rounded-xl px-4 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]/10"
+                className="input-surface search-surface min-h-11 w-full rounded-xl pr-4 text-sm outline-none"
               />
               <SubmitButton
                 pendingLabel="Buscando..."

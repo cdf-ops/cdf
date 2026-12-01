@@ -90,7 +90,7 @@ export default async function ParticipantsPage({ searchParams }: ParticipantsPag
             name="q"
             defaultValue={filters.q}
             placeholder="Buscar por número, nome, documento, e-mail ou telefone"
-            className="rounded-lg border border-[var(--outline-variant)]/55 bg-white px-3 py-2.5 text-sm outline-none focus:border-[var(--primary)] md:col-span-2"
+            className="search-surface rounded-lg py-2.5 pr-3 text-sm outline-none md:col-span-2"
           />
           <select
             name="event"

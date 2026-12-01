@@ -465,7 +465,7 @@ export async function EventReportsView({
               <input type="hidden" name="tab" value="lista-inscritos" />
               <div>
                 <label htmlFor="registration-search" className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">Busca</label>
-                <input id="registration-search" name="q" defaultValue={searchText} placeholder="Nome, número, documento ou contato" className="input-surface mt-1 min-h-11 w-full rounded-xl px-4 text-sm outline-none" />
+                <input id="registration-search" name="q" defaultValue={searchText} placeholder="Nome, número, documento ou contato" className="input-surface search-surface mt-1 min-h-11 w-full rounded-xl pr-4 text-sm outline-none" />
               </div>
               <div>
                 <label htmlFor="registration-day" className="text-xs font-bold uppercase tracking-wide text-[var(--outline)]">Dia</label>

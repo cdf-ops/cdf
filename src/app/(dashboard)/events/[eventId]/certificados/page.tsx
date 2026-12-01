@@ -133,7 +133,7 @@ export default async function CertificatesPage({ params, searchParams }: Certifi
             name="q"
             defaultValue={queryText}
             placeholder="Buscar por número, nome ou documento"
-            className="md:col-span-3 rounded-xl border border-[var(--outline-variant)]/55 bg-white px-4 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+            className="search-surface rounded-xl py-2.5 pr-4 text-sm outline-none md:col-span-3"
           />
           <select
             name="day"

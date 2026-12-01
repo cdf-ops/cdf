@@ -144,7 +144,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
               name="q"
               defaultValue={q}
               placeholder="Buscar por e-mail, role ou status"
-              className="w-full rounded-xl border border-[var(--outline-variant)]/50 bg-white px-4 py-2.5 text-sm outline-none focus:border-[var(--primary)]"
+              className="search-surface w-full rounded-xl py-2.5 pr-4 text-sm outline-none"
             />
             <SubmitButton pendingLabel="Buscando..." className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white">
               Buscar
