@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { getReportExportData, type ExportReportTab } from "@/lib/reports/report-export-data";
-import { createCsv, createXlsx } from "@/lib/reports/tabular-export";
+import {
+  getCompleteReportExportData,
+  getReportExportData,
+  type ExportReportTab,
+} from "@/lib/reports/report-export-data";
+import { createCsv, createXlsx, createXlsxWorkbook } from "@/lib/reports/tabular-export";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,9 +18,12 @@ const REPORT_TABS = new Set<ExportReportTab>([
   "presenca-total",
   "presentes",
   "sorteados",
+  "mailing-presencas",
+  "mailing-consolidado",
 ]);
 
-function reportTab(value: string | null): ExportReportTab {
+function reportTab(value: string | null): ExportReportTab | "completo" {
+  if (value === "completo") return value;
   return REPORT_TABS.has(value as ExportReportTab) ? value as ExportReportTab : "resumo-inscricoes";
 }
 
@@ -33,12 +40,26 @@ export async function GET(request: Request, context: RouteContext<"/api/reports/
 
   const { eventId } = await context.params;
   const url = new URL(request.url);
-  const format = url.searchParams.get("format") === "xlsx" ? "xlsx" : "csv";
+  const selectedReport = reportTab(url.searchParams.get("report"));
+  const format = selectedReport === "completo" || url.searchParams.get("format") === "xlsx" ? "xlsx" : "csv";
   const statusValue = url.searchParams.get("status");
   const kindValue = url.searchParams.get("kind");
   const attendanceValue = url.searchParams.get("attendance");
+  if (selectedReport === "completo") {
+    const workbook = await getCompleteReportExportData(eventId);
+    if (!workbook) return new NextResponse("Evento não encontrado", { status: 404 });
+    return new NextResponse(new Uint8Array(createXlsxWorkbook(workbook)), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${workbook.filename}.xlsx"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   const exportData = await getReportExportData(eventId, {
-    tab: reportTab(url.searchParams.get("report")),
+    tab: selectedReport,
     day: url.searchParams.get("day") || "all",
     q: (url.searchParams.get("q") ?? "").trim(),
     status: statusValue === "cancelled" || statusValue === "all" ? statusValue : "active",

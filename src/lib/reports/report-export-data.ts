@@ -15,9 +15,11 @@ export type ExportReportTab =
   | "presenca-dia"
   | "presenca-total"
   | "presentes"
-  | "sorteados";
+  | "sorteados"
+  | "mailing-presencas"
+  | "mailing-consolidado";
 
-type ExportFilters = {
+export type ExportFilters = {
   tab: ExportReportTab;
   day: string;
   q: string;
@@ -101,6 +103,8 @@ function baseExport(foundation: EventReportFoundation, tab: ExportReportTab) {
     "presenca-total": "Presença total",
     presentes: "Presentes e ausentes",
     sorteados: "Sorteados",
+    "mailing-presencas": "Mailing de presenças",
+    "mailing-consolidado": "Mailing consolidado",
   };
   return {
     sheetName: names[tab],
@@ -144,36 +148,33 @@ function registrationList(foundation: EventReportFoundation, filters: ExportFilt
       : foundation.registrations)
     .filter((registration) => filters.day === "all" || registration.eventDayId === filters.day)
     .filter((registration) => filters.kind === "all" || registrationKind(registration, foundation) === filters.kind);
-  const byParticipant = new Map<string, ReportRegistration[]>();
-  registrations.forEach((registration) => {
-    const current = byParticipant.get(registration.participantId) ?? [];
-    current.push(registration);
-    byParticipant.set(registration.participantId, current);
-  });
-  const rows = [...byParticipant.entries()]
-    .flatMap(([participantId, participantRegistrations]) => {
-      const participant = foundation.participantsById.get(participantId);
+  const rows = registrations
+    .flatMap((registration) => {
+      const participant = foundation.participantsById.get(registration.participantId);
+      const day = dayById.get(registration.eventDayId);
       if (!participant || !matchesParticipant(participant, filters.q)) return [];
       return [{
+        date: day ? formatDateOnly(day.date) : "",
         ...participantValues(participant),
         sortName: participant.fullName,
-        activeDays: unique(participantRegistrations.filter((item) => item.status === "active").map((item) => dayById.get(item.eventDayId)?.date).filter(Boolean)).map((date) => formatDateOnly(String(date))).join(", "),
-        cancelledDays: unique(participantRegistrations.filter((item) => item.status === "cancelled").map((item) => dayById.get(item.eventDayId)?.date).filter(Boolean)).map((date) => formatDateOnly(String(date))).join(", "),
-        sources: unique(participantRegistrations.map((item) => SOURCE_LABELS[item.source])).join(", "),
-        moments: unique(participantRegistrations.map((item) => registrationKind(item, foundation) === "onsite" ? "No local" : "Prevista")).join(", "),
-        registrations: participantRegistrations.length,
+        status: registration.status === "active" ? "Ativa" : "Cancelada",
+        source: SOURCE_LABELS[registration.source],
+        moment: registrationKind(registration, foundation) === "onsite" ? "No local" : "Prevista",
+        registeredAt: formatSaoPauloDateTime(registration.createdAt),
+        cancelledAt: registration.cancelledAt ? formatSaoPauloDateTime(registration.cancelledAt) : "",
       }];
     })
-    .sort((left, right) => left.sortName.localeCompare(right.sortName, "pt-BR"));
+    .sort((left, right) => left.sortName.localeCompare(right.sortName, "pt-BR") || String(left.date).localeCompare(String(right.date)));
   return {
     ...baseExport(foundation, filters.tab),
     columns: [
+      { key: "date", label: "Data do evento", width: 16 },
       ...PARTICIPANT_COLUMNS,
-      { key: "activeDays", label: "Dias ativos", width: 30 },
-      { key: "cancelledDays", label: "Dias cancelados", width: 30 },
-      { key: "sources", label: "Origem", width: 22 },
-      { key: "moments", label: "Momento da inscrição", width: 20 },
-      { key: "registrations", label: "Quantidade de inscrições", width: 22 },
+      { key: "status", label: "Status da inscrição", width: 18 },
+      { key: "source", label: "Origem", width: 22 },
+      { key: "moment", label: "Momento da inscrição", width: 20 },
+      { key: "registeredAt", label: "Inscrição realizada em", width: 22 },
+      { key: "cancelledAt", label: "Cancelamento", width: 22 },
     ],
     rows,
   };
@@ -225,8 +226,9 @@ function totalPresence(foundation: EventReportFoundation, filters: ExportFilters
     return [{
       ...participantValues(participant),
       sortName: participant.fullName,
-      days: unique(ordered.map((checkin) => dayById.get(checkin.eventDayId)?.date).filter(Boolean)).map((date) => formatDateOnly(String(date))).join(", "),
       presenceCount: ordered.length,
+      firstPresenceDate: ordered[0] ? formatDateOnly(dayById.get(ordered[0].eventDayId)?.date ?? "") : "",
+      lastPresenceDate: ordered.at(-1) ? formatDateOnly(dayById.get(ordered.at(-1)!.eventDayId)?.date ?? "") : "",
       firstEntry: ordered[0] ? formatSaoPauloDateTime(ordered[0].checkedInAt) : "",
       lastEntry: ordered.at(-1) ? formatSaoPauloDateTime(ordered.at(-1)!.checkedInAt) : "",
     }];
@@ -234,8 +236,41 @@ function totalPresence(foundation: EventReportFoundation, filters: ExportFilters
   rows.sort((left, right) => left.sortName.localeCompare(right.sortName, "pt-BR"));
   return {
     ...baseExport(foundation, filters.tab),
-    columns: [...PARTICIPANT_COLUMNS, { key: "days", label: "Dias presentes", width: 30 }, { key: "presenceCount", label: "Presenças", width: 14 }, { key: "firstEntry", label: "Primeira entrada", width: 22 }, { key: "lastEntry", label: "Última entrada", width: 22 }],
+    columns: [...PARTICIPANT_COLUMNS, { key: "presenceCount", label: "Total de presenças", width: 18 }, { key: "firstPresenceDate", label: "Primeiro dia presente", width: 20 }, { key: "lastPresenceDate", label: "Último dia presente", width: 20 }, { key: "firstEntry", label: "Primeira entrada", width: 22 }, { key: "lastEntry", label: "Última entrada", width: 22 }],
     rows,
+  };
+}
+
+function presenceMailing(foundation: EventReportFoundation, filters: ExportFilters): TabularExport {
+  const days = selectedDays(foundation, filters.day);
+  const dayIds = new Set(days.map((day) => day.id));
+  const dayById = new Map(days.map((day) => [day.id, day]));
+  const rows = foundation.officialCheckins
+    .filter((checkin) => dayIds.has(checkin.eventDayId))
+    .flatMap((checkin) => {
+      const participant = foundation.participantsById.get(checkin.participantId);
+      const day = dayById.get(checkin.eventDayId);
+      if (!participant || !day || !matchesParticipant(participant, filters.q)) return [];
+      return [{
+        date: formatDateOnly(day.date),
+        ...participantValues(participant),
+        checkinAt: formatSaoPauloDateTime(checkin.checkedInAt),
+        sortDate: day.date,
+        sortName: participant.fullName,
+      }];
+    })
+    .sort((left, right) => left.sortDate.localeCompare(right.sortDate) || left.sortName.localeCompare(right.sortName, "pt-BR"));
+  return {
+    ...baseExport(foundation, "mailing-presencas"),
+    columns: [{ key: "date", label: "Data da presença", width: 18 }, ...PARTICIPANT_COLUMNS, { key: "checkinAt", label: "Horário do check-in", width: 22 }],
+    rows,
+  };
+}
+
+function consolidatedMailing(foundation: EventReportFoundation, filters: ExportFilters): TabularExport {
+  return {
+    ...totalPresence(foundation, { ...filters, tab: "mailing-consolidado" }),
+    ...baseExport(foundation, "mailing-consolidado"),
   };
 }
 
@@ -336,6 +371,32 @@ export async function getReportExportData(eventId: string, filters: ExportFilter
   if (filters.tab === "lista-inscritos") return registrationList(foundation, filters);
   if (filters.tab === "presenca-dia") return presenceByDay(foundation, filters);
   if (filters.tab === "presenca-total") return totalPresence(foundation, filters);
+  if (filters.tab === "mailing-presencas") return presenceMailing(foundation, filters);
+  if (filters.tab === "mailing-consolidado") return consolidatedMailing(foundation, filters);
   if (filters.tab === "presentes") return attendanceList(foundation, filters);
   return raffleWinners(foundation, filters);
+}
+
+export async function getCompleteReportExportData(eventId: string) {
+  const foundation = await getEventReportFoundation(eventId);
+  if (!foundation) return null;
+  const filters: ExportFilters = {
+    tab: "resumo-inscricoes",
+    day: "all",
+    q: "",
+    status: "all",
+    kind: "all",
+    attendance: "all",
+  };
+  return {
+    filename: `${slug(foundation.event.name) || "evento"}-relatorio-completo`,
+    sheets: [
+      registrationsSummary(foundation, filters),
+      registrationList(foundation, { ...filters, tab: "lista-inscritos" }),
+      presenceByDay(foundation, { ...filters, tab: "presenca-dia" }),
+      presenceMailing(foundation, { ...filters, tab: "mailing-presencas" }),
+      consolidatedMailing(foundation, { ...filters, tab: "mailing-consolidado" }),
+      await raffleWinners(foundation, { ...filters, tab: "sorteados" }),
+    ],
+  };
 }

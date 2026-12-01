@@ -134,11 +134,11 @@ function registrationMatchesKind(
 
 function buildExportHref(
   eventId: string,
-  activeTab: EventReportTab,
+  report: string,
   query: ReportSearchParams,
   format: "csv" | "xlsx"
 ) {
-  const params = new URLSearchParams({ report: activeTab, format });
+  const params = new URLSearchParams({ report, format });
   (["day", "q", "status", "kind", "attendance"] as const).forEach((key) => {
     const value = query[key];
     if (value) params.set(key, value);
@@ -316,19 +316,43 @@ export async function EventReportsView({
               </SubmitButton>
             </Form>
             {role === "super_adm" ? (
-              <div className="flex flex-wrap justify-end gap-2">
-                <a
-                  href={buildExportHref(eventId, activeTab, query, "xlsx")}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
-                >
-                  Exportar Excel
-                </a>
-                <a
-                  href={buildExportHref(eventId, activeTab, query, "csv")}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
-                >
-                  Exportar CSV
-                </a>
+              <div className="flex max-w-2xl flex-col items-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <span className="self-center text-xs font-bold uppercase tracking-wide text-muted">Aba atual</span>
+                  <a
+                    href={buildExportHref(eventId, activeTab, query, "xlsx")}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
+                  >
+                    Excel
+                  </a>
+                  <a
+                    href={buildExportHref(eventId, activeTab, query, "csv")}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
+                  >
+                    CSV
+                  </a>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <span className="self-center text-xs font-bold uppercase tracking-wide text-muted">Pacotes</span>
+                  <a
+                    href={buildExportHref(eventId, "completo", query, "xlsx")}
+                    className="inline-flex min-h-10 items-center rounded-xl bg-[var(--primary)] px-3 text-xs font-bold text-white"
+                  >
+                    Excel completo
+                  </a>
+                  <a
+                    href={buildExportHref(eventId, "mailing-presencas", query, "xlsx")}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
+                  >
+                    Mailing por presença
+                  </a>
+                  <a
+                    href={buildExportHref(eventId, "mailing-consolidado", query, "xlsx")}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-[var(--outline-variant)]/55 bg-white px-3 text-xs font-bold text-[var(--primary)]"
+                  >
+                    Mailing consolidado
+                  </a>
+                </div>
               </div>
             ) : null}
             <p className="text-xs text-muted">Última atualização: {formatSaoPauloDateTime(updatedAt)}</p>
